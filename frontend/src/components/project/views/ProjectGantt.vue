@@ -129,6 +129,7 @@
 						:default-task-end-date="defaultTaskEndDate"
 						:reorderable="canWrite && filters.order === 'manual'"
 						@update:task="updateTask"
+						@update:tasks="updateTasks"
 						@update:zoom="filters.zoom = $event"
 						@update:position="updatePosition"
 					/>
@@ -188,6 +189,7 @@ const {
 	isLoading,
 	addTask,
 	updateTask,
+	updateTasks,
 } = useGanttFilters(route, projectId, viewId)
 
 const {t} = useI18n({useScope: 'global'})

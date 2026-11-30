@@ -233,6 +233,7 @@ const props = defineProps<{
 		originalEnd: Date
 		currentDays: number
 		edge?: 'start' | 'end'
+		groupBarIds?: string[]
 	} | null
 	focusedRow: string | null
 	focusedCell: number | null
@@ -307,6 +308,10 @@ const getBarX = computed(() => (bar: GanttBarModel) => {
 	if (props.isDragging && props.dragState?.barId === bar.id) {
 		const offset = props.dragState.currentDays * props.dayWidthPixels
 		return originalStartX.value + offset
+	}
+
+	if (props.isDragging && props.dragState?.groupBarIds?.includes(bar.id)) {
+		return computeBarX(bar.start) + props.dragState.currentDays * props.dayWidthPixels
 	}
 
 	if (props.isResizing && props.dragState?.barId === bar.id && props.dragState.edge === 'start') {

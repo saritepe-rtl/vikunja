@@ -174,4 +174,79 @@ describe('GanttChart.vue', () => {
 			expect(wrapper.find('.gantt-row-drop-indicator').exists()).toBe(false)
 		})
 	})
+	describe('moving a parent with its subtasks', () => {
+		function task(id: number, start: string | null, end: string | null, subtaskIds: number[] = [], parentIds: number[] = []): TaskResponse {
+			return normalizeTask({
+				id,
+				title: `Task ${id}`,
+				start_date: start,
+				end_date: end,
+				position: id * 100,
+				related_tasks: {
+					subtask: subtaskIds.map(subtaskId => ({id: subtaskId})),
+					parenttask: parentIds.map(parentId => ({id: parentId})),
+				},
+			} as Parameters<typeof normalizeTask>[0])
+		}
+
+		function mountGroup() {
+			return mount(GanttChart, {
+				shallow: true,
+				props: {
+					isLoading: false,
+					filters: FILTERS,
+					tasks: new Map([
+						[1, task(1, null, null, [2, 3])],
+						[2, task(2, '2026-08-10T08:00:00.000Z', '2026-08-14T16:00:00.000Z', [], [1])],
+						[3, task(3, '2026-08-12T08:00:00.000Z', '2026-08-20T16:00:00.000Z', [], [1])],
+						[4, task(4, '2026-08-10T08:00:00.000Z', '2026-08-11T16:00:00.000Z')],
+					]),
+					defaultTaskStartDate: FILTERS.dateFrom,
+					defaultTaskEndDate: FILTERS.dateTo,
+				},
+				global: {
+					plugins: [i18n, router],
+					stubs: {GanttChartBody: false, GanttChartPrimitive: false, GanttRow: false, GanttRowPrimitive: false, GanttRowBars: false, GanttBarPrimitive: false},
+					directives: {tooltip: {}},
+				},
+			})
+		}
+
+		async function drag(wrapper: ReturnType<typeof mountGroup>, selector: string, pixels: number) {
+			await wrapper.find(selector).trigger('pointerdown', {clientX: 100, clientY: 10})
+			// the first move past the threshold starts the drag, the second one moves the bar
+			document.dispatchEvent(new PointerEvent('pointermove', {clientX: 110, clientY: 10}))
+			document.dispatchEvent(new PointerEvent('pointermove', {clientX: 100 + pixels, clientY: 10}))
+			await nextTick()
+		}
+
+		function barX(wrapper: ReturnType<typeof mountGroup>, row: number) {
+			return Number(wrapper.findAll('.gantt-row-bars')[row].find('rect').attributes('x'))
+		}
+
+		it('moves the subtask bars along while the parent bar is dragged', async () => {
+			const wrapper = mountGroup()
+			const before = [0, 1, 2, 3].map(row => barX(wrapper, row))
+
+			// 30px per day
+			await drag(wrapper, '.gantt-parent-bar', 90)
+
+			expect([0, 1, 2, 3].map(row => barX(wrapper, row))).toEqual([before[0] + 90, before[1] + 90, before[2] + 90, before[3]])
+			document.dispatchEvent(new PointerEvent('pointerup'))
+		})
+
+		it('shifts every subtask by the dragged days and keeps their durations', async () => {
+			const wrapper = mountGroup()
+
+			await drag(wrapper, '.gantt-parent-bar', 90)
+			document.dispatchEvent(new PointerEvent('pointerup'))
+			await nextTick()
+
+			expect(wrapper.emitted('update:task')).toBeUndefined()
+			expect(wrapper.emitted('update:tasks')).toEqual([[[
+				{id: 2, start_date: '2026-08-13T08:00:00.000Z', end_date: '2026-08-17T16:00:00.000Z'},
+				{id: 3, start_date: '2026-08-15T08:00:00.000Z', end_date: '2026-08-23T16:00:00.000Z'},
+			]]])
+		})
+	})
 })

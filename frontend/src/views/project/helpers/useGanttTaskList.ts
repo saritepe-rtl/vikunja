@@ -21,13 +21,23 @@ export function useGanttTaskList<F extends Filters>(
 	const tasks = computed(() => new Map((query.data.value ?? []).map(task => [task.id, task])))
 	const create = useCreateTaskMutation()
 	const update = useUpdateTaskMutation(true)
+	const updateTask = async (task: Task) => {
+		const current = tasks.value.get(task.id!)
+		if (current) await update.mutateAsync({...current, ...task, id: task.id!})
+	}
 	return {
 		tasks, isLoading: query.isFetching,
 		loadTasks: async () => { await query.refetch() },
 		addTask: (task: Task) => create.mutateAsync({...task, project_id: filters.value.projectId}),
-		updateTask: async (task: Task) => {
-			const current = tasks.value.get(task.id!)
-			if (current) await update.mutateAsync({...current, ...task, id: task.id!})
+		updateTask,
+		// One request after the other: parallel writes to tasks of one project can fail on the database.
+		updateTasks: async (list: Task[]) => {
+			try {
+				for (const task of list) await updateTask(task)
+			} catch {
+				// The mutation reports the error; reload so a half moved group shows as it was saved.
+				await query.refetch()
+			}
 		},
 	}
 }

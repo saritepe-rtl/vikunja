@@ -121,6 +121,7 @@ import {getHexColor} from '@/helpers/task'
 import {buildGanttTaskTree, type GanttTaskTreeNode} from '@/helpers/ganttTaskTree'
 import {buildRelationArrows, type GanttBarPosition, type GanttArrow} from '@/helpers/ganttRelationArrows'
 import {getRowReorder, type ReorderRow, type RowReorder} from '@/helpers/ganttRowReorder'
+import {collectDescendantIds, getGroupMoveUpdates, type GanttDateShift} from '@/helpers/ganttGroupMove'
 
 import type {Task as ITask} from '@/client/generated'
 import type {TaskResponse} from '@/client/queries/tasks'
@@ -162,6 +163,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: 'update:task', task: ITaskPartialWithId): void
+  (e: 'update:tasks', tasks: GanttDateShift[]): void
   (e: 'update:zoom', zoom: number): void
   (e: 'update:position', taskId: number, position: number): void
 }>()
@@ -193,6 +195,8 @@ const dragState = ref<{
 	originalEnd: Date
 	currentDays: number
 	edge?: 'start' | 'end'
+	// Bars of the subtasks that move along while a parent bar is dragged
+	groupBarIds?: string[]
 } | null>(null)
 
 let dragMoveHandler: ((e: PointerEvent) => void) | null = null
@@ -569,7 +573,9 @@ const barPositions = computed(() => {
 			const y = rowIndex * ROW_HEIGHT + ROW_HEIGHT / 2
 
 			// Apply drag/resize offset for the active bar
-			if (ds && bar.id === ds.barId && dragPixelOffset !== 0) {
+			if (ds && isDragging.value && ds.groupBarIds?.includes(bar.id)) {
+				x += dragPixelOffset
+			} else if (ds && bar.id === ds.barId && dragPixelOffset !== 0) {
 				if (isDragging.value) {
 					x += dragPixelOffset
 				} else if (isResizing.value) {
@@ -825,6 +831,9 @@ function startDrag(bar: GanttBarModel, event: PointerEvent) {
 		originalStart: new Date(bar.start),
 		originalEnd: new Date(bar.end),
 		currentDays: 0,
+		groupBarIds: bar.meta?.isParent
+			? collectDescendantIds(tasks.value, Number(bar.id)).map(String)
+			: undefined,
 	}
 	
 	const barGroup = (event.target as Element).closest('g')
@@ -855,12 +864,17 @@ function startDrag(bar: GanttBarModel, event: PointerEvent) {
 		clearCursor(barElement)
 		
 		if (dragState.value && dragState.value.currentDays !== 0) {
-			const newStart = new Date(dragState.value.originalStart)
-			newStart.setDate(newStart.getDate() + dragState.value.currentDays)
-			const newEnd = new Date(dragState.value.originalEnd)
-			newEnd.setDate(newEnd.getDate() + dragState.value.currentDays)
-			
-			updateGanttTask(bar.id, newStart, newEnd)
+			if (dragState.value.groupBarIds?.length) {
+				// A parent moves together with all its subtasks, every task keeps its duration
+				emit('update:tasks', getGroupMoveUpdates(tasks.value, Number(bar.id), dragState.value.currentDays))
+			} else {
+				const newStart = new Date(dragState.value.originalStart)
+				newStart.setDate(newStart.getDate() + dragState.value.currentDays)
+				const newEnd = new Date(dragState.value.originalEnd)
+				newEnd.setDate(newEnd.getDate() + dragState.value.currentDays)
+
+				updateGanttTask(bar.id, newStart, newEnd)
+			}
 		}
 		
 		isDragging.value = false

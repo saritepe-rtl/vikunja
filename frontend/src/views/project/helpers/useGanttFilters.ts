@@ -162,6 +162,7 @@ export function useGanttFilters(
 		isLoading,
 		addTask,
 		updateTask,
+		updateTasks,
 	} = useGanttTaskList<GanttFilters>(filters, ganttFiltersToApiParams, viewId)
 
 	return {
@@ -175,5 +176,6 @@ export function useGanttFilters(
 		isLoading,
 		addTask,
 		updateTask,
+		updateTasks,
 	}
 }
