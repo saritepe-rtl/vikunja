@@ -30,6 +30,7 @@ vi.mock('./useGanttTaskList', () => ({
 			loadTasks: vi.fn(),
 			addTask: vi.fn(),
 			updateTask: vi.fn(),
+			updateTasks: vi.fn(),
 		}
 	},
 }))
@@ -97,16 +98,16 @@ describe('useGanttFilters', () => {
 		expect(unknownZoom.filters.value.zoom).toBe(30)
 	})
 
-	it('sorts by start date unless the route asks for manual order', () => {
+	it('sorts manually by the view position unless the route asks for start date order', () => {
 		const route = routeRef({name: 'project.view', params: {projectId: '5', viewId: '2759'}, query: {}, fullPath: '/projects/5/2759'})
 
 		const {filters} = useGanttFilters(route, ref(5), ref(2759))
 
-		expect(filters.value.order).toBe('startDate')
-		expect(taskList.toApiParams?.(filters.value).sort_by).toEqual(['start_date', 'done', 'id'])
+		expect(filters.value.order).toBe('manual')
+		expect(taskList.toApiParams?.(filters.value).sort_by).toEqual(['position', 'id'])
 	})
 
-	it('reads manual order from the route and sorts by the view position', () => {
+	it('keeps manual order for links that still carry order=manual', () => {
 		const route = routeRef({
 			name: 'project.view',
 			params: {projectId: '5', viewId: '2759'},
@@ -114,9 +115,20 @@ describe('useGanttFilters', () => {
 			fullPath: '/projects/5/2759?order=manual',
 		})
 
+		expect(useGanttFilters(route, ref(5), ref(2759)).filters.value.order).toBe('manual')
+	})
+
+	it('reads start date order from the route and sorts by start date', () => {
+		const route = routeRef({
+			name: 'project.view',
+			params: {projectId: '5', viewId: '2759'},
+			query: {order: 'startDate'},
+			fullPath: '/projects/5/2759?order=startDate',
+		})
+
 		const {filters} = useGanttFilters(route, ref(5), ref(2759))
 
-		expect(filters.value.order).toBe('manual')
-		expect(taskList.toApiParams?.(filters.value).sort_by).toEqual(['position', 'id'])
+		expect(filters.value.order).toBe('startDate')
+		expect(taskList.toApiParams?.(filters.value).sort_by).toEqual(['start_date', 'done', 'id'])
 	})
 })

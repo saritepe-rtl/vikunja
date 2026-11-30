@@ -26,7 +26,7 @@ export interface GanttFilters {
 	order: GanttOrder
 }
 
-// 'manual' shows rows in the order saved for the view (task positions), 'startDate' sorts them by date.
+// 'manual' (the default) shows rows in the order saved for the view (task positions), 'startDate' sorts them by date.
 export type GanttOrder = 'startDate' | 'manual'
 
 const DEFAULT_SHOW_TASKS_WITHOUT_DATES = false
@@ -53,7 +53,7 @@ function ganttRouteToFilters(route: Partial<RouteLocationNormalized>, projectId:
 		dateTo: parseDateProp(route.query?.dateTo as DateKebab) || getDefaultDateTo(),
 		showTasksWithoutDates: parseBooleanProp(route.query?.showTasksWithoutDates as string) || DEFAULT_SHOW_TASKS_WITHOUT_DATES,
 		zoom: parseGanttZoom(route.query?.zoom) ?? DEFAULT_GANTT_ZOOM,
-		order: route.query?.order === 'manual' ? 'manual' : 'startDate',
+		order: route.query?.order === 'startDate' ? 'startDate' : 'manual',
 	}
 }
 
@@ -82,7 +82,7 @@ function ganttFiltersToRoute(filters: GanttFilters) {
 		query.zoom = String(filters.zoom)
 	}
 
-	if (filters.order === 'manual') {
+	if (filters.order === 'startDate') {
 		query.order = filters.order
 	}
 
