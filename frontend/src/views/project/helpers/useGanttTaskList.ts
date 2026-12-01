@@ -32,10 +32,22 @@ export function useGanttTaskList<F extends Filters>(
 		updateTask,
 		// One request after the other: parallel writes to tasks of one project can fail on the database.
 		updateTasks: async (list: Task[]) => {
+			const moved: Task[] = []
 			try {
-				for (const task of list) await updateTask(task)
+				for (const task of list) {
+					const current = tasks.value.get(task.id!)
+					if (!current) continue
+					const original = {id: current.id, start_date: current.start_date, end_date: current.end_date, due_date: current.due_date}
+					await updateTask(task)
+					moved.push(original)
+				}
 			} catch {
-				// The mutation reports the error; reload so a half moved group shows as it was saved.
+				// The mutation reports the error. Put the tasks that were already saved back, so a group is never left half moved.
+				for (const original of moved.reverse()) {
+					try {
+						await updateTask(original)
+					} catch { /* reported by the mutation */ }
+				}
 				await query.refetch()
 			}
 		},
